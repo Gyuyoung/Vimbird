@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // LICENSE ships inside the .xpi so the MPL notice in each file holds true for
 // whoever installs it, not just for whoever clones the repository.
-const INCLUDE = ["manifest.json", "LICENSE", "src", "experiments"];
+const INCLUDE = ["manifest.json", "LICENSE", "icons", "src", "experiments"];
 const OUTPUT_DIR = join(ROOT, "dist");
 
 function collect(entry) {

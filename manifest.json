@@ -4,6 +4,10 @@
   "version": "0.1.6",
   "description": "Vimium-style keyboard hints for the Thunderbird UI: press f, type the hint, the element is clicked.",
   "author": "gyuyoung",
+  "icons": {
+    "32": "icons/vimbird.svg",
+    "64": "icons/vimbird.svg"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "vimbird@gyuyoung",

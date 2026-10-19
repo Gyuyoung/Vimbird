@@ -1,0 +1,19 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- A hint label, styled like the ones src/dom/overlay.js draws, with a bird
+   - for its label. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="label" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8b0"/>
+      <stop offset="1" stop-color="#ffd94a"/>
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="5.5" width="27" height="24" rx="5" fill="#000" opacity=".25"/>
+  <rect x="2.5" y="3.5" width="27" height="24" rx="5" fill="url(#label)" stroke="#b58900"/>
+  <g transform="translate(16 15.8) scale(.7) translate(-17 -17.5)">
+    <path d="M4 15.5 L11 19 C11.5 13.5 15 10 20 10 C23.2 10 25.4 11.8 26 14 L30 15.3 L26.1 16.6 C25.4 21.8 21.2 25 16 25 C12.6 25 10.4 23.4 9.6 21.5 Z" fill="#1a1a00"/>
+    <circle cx="22.4" cy="13.6" r="1.35" fill="#ffd94a"/>
+  </g>
+</svg>
