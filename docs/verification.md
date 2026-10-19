@@ -226,9 +226,37 @@ The two compose-window items and the resize therefore need one more pass through
 ```bash
 npm test                     # pure-logic unit tests (no Thunderbird needed)
 npm run build                # writes dist/vimbird-<version>.xpi
-npm run test:e2e             # launches headless Thunderbird and runs the 15 scenarios
+npm run test:e2e             # launches headless Thunderbird and runs the 17 scenarios
 python3 test/e2e/run_e2e.py --xpi          # the same run against the packaged XPI
 python3 test/e2e/run_e2e.py --keep         # leaves Thunderbird up for inspection
 ```
 
 An instance left running by `--keep` keeps Marionette open, so `test/e2e/marionette.py` can be imported directly to run chrome JavaScript and test a new hypothesis on the spot.
+
+---
+
+## 10. Leaving a text field (Thunderbird 157.0.1)
+
+Build under test: **Thunderbird 157.0.1** (snap, BuildID `20261006001928`). Measured with Marionette before `tb/escape.js` was written (design §4.4).
+
+| Checked | Result |
+|---|---|
+| `Ctrl+Esc` as a real key (`WebDriver:PerformActions`, xvfb) | Reaches the chrome window's capture listener as `key: "Escape"`, `ctrlKey: true` |
+| `Esc` with text in the quick filter, no Vimbird involvement | The text is cleared (`search-bar.mjs:165`). Its handler does not look at modifiers, so `Ctrl+Esc` clears it too unless Vimbird takes the key first |
+| `Services.focus.clearFocus(about3PaneWindow)` with `abc` in the quick filter | `focusedWindow` stays `about:3pane`, `focusedElement` becomes `null`, the text stays `abc` |
+| A real `f` after that | Hint mode starts (28 hints); the text is still `abc` |
+| A second `Esc` after the hints are gone | The quick filter's window handler clears the text; the bar stays open |
+| Compose body document | `designMode` is `"on"`, `body.isContentEditable` is `true`; the chrome document's `activeElement` is `#messageEditor`, `focusedElement` is `null` |
+| Climbing from the body to the compose window | `contentWindow.frameElement` is `null` (a `type="content"` frame); `browsingContext.embedderElement` is the `<editor>` |
+| A synthetic `f` or `Esc` on the body | Reaches the compose window's capture listener with `originalTarget` = `<body>` |
+| `clearFocus(composeWindow)` from the body, then `f` | `activeElement` becomes the chrome `<body>`; hint mode starts (26 hints) |
+| `Node.ownerGlobal` read from the Experiment (and from Marionette's sandbox) | `undefined`; `ownerDocument.defaultView` works. The first implementation relied on `ownerGlobal`, and both new E2E scenarios caught it |
+
+E2E after the change: 17/17 on Thunderbird 157.0.1, source-directory install.
+
+```
+PASS  Ctrl+Escape leaves a search bar for hints — Escape cleared the quick filter; Ctrl+Escape kept 'abc' and f opened 28 hints
+PASS  Escape leaves the compose fields for hints — subject and body left on Escape (26 and 26 hints after f); Escape kept for the open find bar
+```
+
+Not covered: real OS key delivery into the compose window (§8.1), and `Esc` with the Korean IME on. On this machine ibus-hangul is set to switch to Latin input on `Esc` (`org.freedesktop.ibus.engine.hangul off-keys 'Escape'`), so `Esc` in the compose window should both leave the field and make the next `f` an `f`. That needs a manual check (testing.md, item 17).

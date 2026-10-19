@@ -153,6 +153,9 @@ Thanks to C3 (synchronous access), the parent and the agents talk by **direct fu
         │  normal  │ ─────────────────────▶ │   hint   │
         │          │ ◀───────────────────── │          │
         └──────────┘   Esc / activated      └──────────┘
+          ▲  │                                   │
+          │  └─ f, Esc… while editing: left to the field
+          └──── Ctrl+Esc (or a free Esc) while editing: focus leaves the field (§4.4)
              │                                   │
    Phase 5:  │ j k g G o r a x d /               │ [a-z] accumulates, Backspace deletes
              ▼                                   ▼
@@ -172,7 +175,8 @@ Thanks to C3 (synchronous access), the parent and the agents talk by **direct fu
 | `hint` + `Esc` | Consumed, cancelled |
 | `hint` + `Backspace` | Consumed, last character removed |
 | `hint` + an unrelated key | Consumed and hint mode ends (Vimium's behaviour) — avoiding a misfire comes first |
-| Focus in an editing context | **No key is consumed** (test 11) |
+| Focus in an editing context | **No key is consumed** (test 11), except the keys that leave the field (§4.4) |
+| Editing context + `Ctrl+Esc`, or a plain `Esc` where Thunderbird has no use for it | Consumed, focus leaves the field |
 
 ### 4.3 Deciding what counts as an editing context (`isEditableTarget`)
 
@@ -185,6 +189,27 @@ target.closest?.("input, textarea, select, [contenteditable=''], [contenteditabl
 ```
 
 Thunderbird's own handlers do not guard this way (research §6.3), so we have to. The decision lives in `core` and takes the element-query functions by injection, which makes it testable.
+
+### 4.4 Leaving a text field (`tb/escape.js`)
+
+Once a field holds focus, `f` is just a letter, so getting hints again takes an explicit way out. Vimium uses `Esc`: it blurs the field and leaves insert mode. Thunderbird, however, already uses `Esc` in most of its fields (Thunderbird 157):
+
+| Where | What Thunderbird's `Esc` does | Source |
+|---|---|---|
+| Search bars (quick filter, global search, address book) | Clears the text | `search-bar.mjs:165` |
+| about:3pane with the quick filter shown | Relaxes the filter, or closes the bar | `quickFilterBar.js:95` |
+| Address book contact form | Discards the edit (`form.reset()`) | `aboutAddressBook.js:2642` |
+| Standalone message window | Closes the window | `messageWindow.xhtml:367` |
+| Find bar, autocomplete popups, panels | Close | toolkit `findbar.js:76`, the autocomplete controller, `editContactPanel.js:59` |
+| An address pill being edited | Reverts the edit | `composeWidgets.mjs:297` |
+| Compose body | Closes the find bar, else the newest notification | `handleEsc()`, `MsgComposeCommands.js:3295` |
+
+So there are two keys:
+
+- **`Ctrl+Esc` leaves any field.** No `<key>` in `omni.ja` binds `Esc` with a modifier, and GNOME leaves it unbound. Rejected: `Ctrl+Q` quits Thunderbird (`key_quitApplication`, `reserved="true"`), so pressing it a second time outside a field would quit; `Ctrl+[`, Vim's own `Esc`, is Decrease Indent in the compose window (`editorOverlay.dtd:196`); `Alt+Esc` and `Ctrl+Alt+Esc` belong to GNOME's window switching. Windows opens the Start menu on `Ctrl+Esc` and KDE Plasma opens System Activity, so on those desktops the key never reaches Thunderbird; `Shift+Esc` would be the fallback.
+- **A plain `Esc` leaves a field only where Thunderbird has no use for it**, which is a whitelist rather than a blacklist: an unknown field keeps Thunderbird's behaviour. Today that is the compose window, minus an open autocomplete popup, an address pill being edited, the find bar and notifications, and minus the body while `handleEsc()` has a find bar or a notification to close. `Esc` during IME composition is never taken.
+
+Leaving calls `Services.focus.clearFocus()` on the field's own window, which keeps focus inside that document: in about:3pane a second `Esc` still reaches the quick filter's handler and clears it, just as a single `Esc` did before. The compose body is a design-mode document, i.e. the field is the whole document, so focus is cleared on the window that embeds the `<editor>`. Being a content frame, it has no `frameElement`, and `browsingContext.embedderElement` is used instead (measured in [`verification.md`](verification.md) §10).
 
 The element tested is the event's `originalTarget`, not its `target`. The search bars hold their `<input>` in a shadow root, so a listener on the chrome window sees `target` retargeted to the `<search-bar>` host, and `composedPath()` stops at the `<browser>` of an inner document; only Gecko's chrome-only `originalTarget` is the `<input>` itself ([`verification.md`](verification.md) §3.2).
 
@@ -403,7 +428,8 @@ Vimbird/
 │   │   ├── overlay.js
 │   │   └── activate.js
 │   ├── tb/
-│   │   └── targets.js            # ★ the one place for Thunderbird selectors and exceptions
+│   │   ├── targets.js            # ★ the one place for Thunderbird selectors and exceptions
+│   │   └── escape.js             # where Esc / Ctrl+Esc leave a text field (§4.4)
 │   └── agent/
 │       └── agent.js              # the agent injected into a document (uses dom/ + tb/)
 ├── experiments/
@@ -500,6 +526,7 @@ The reasoning:
 | `hint-matcher` | Single and multi-character matching, a shared prefix (test 15), Backspace, Esc, ending on no match |
 | `ranking` | Stability of the screen-position sort, composing offsets across documents, ties |
 | `editable` | Input elements, `contenteditable`, the XUL search bar, a key retargeted from a search bar's shadow `<input>` (test 11) |
+| `escape` | `Ctrl+Esc` in any window; a plain `Esc` only in the compose window, never with an open popup, inside a pill, the find bar or a notification, nor in the body while something is left to close; other modifiers and IME composition |
 | `visibility` | Fake adapters for a zero rect, outside the viewport, `display:none`, XUL `hidden`/`collapsed`, occlusion, nested removal |
 | `candidates` | Clipping a row that wraps a subtree to its own strip, and leaving every other box alone |
 | `placement` | The resting place (left edge, centred on the height), separating labels that collide, staying inside the viewport |
@@ -508,7 +535,7 @@ The reasoning:
 
 Thunderbird's built-in **Marionette** is used to connect to the chrome process, send real key events and inspect the real DOM (`test/e2e/`). A throwaway profile is created and launched headless, keeping the user's own profile entirely out of it.
 
-Fifteen scenarios cover: hints appearing across documents, label uniqueness and prefix-freedom, labels not overlapping, labels sitting on the middle of their row, activating a toolbar button, `Esc` cancelling, switching folders by hint with a partial input that only narrows, message header hints, activating a thread row, protecting text input, typing into the search bars, compose window hints, dismissal on scroll and resize, and keys not leaking.
+Seventeen scenarios cover: hints appearing across documents, label uniqueness and prefix-freedom, labels not overlapping, labels sitting on the middle of their row, activating a toolbar button, `Esc` cancelling, switching folders by hint with a partial input that only narrows, message header hints, activating a thread row, protecting text input, typing into the search bars, leaving a search bar with `Ctrl+Esc` and the compose fields with `Esc`, compose window hints, dismissal on scroll and resize, and keys not leaking.
 
 **Limits**: headless has no window manager, so OS focus cannot leave the 3-pane window. The two compose-window scenarios only exercise the code path, through a synthetic `keydown`, and need manual confirmation (`docs/testing.md`).
 

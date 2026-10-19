@@ -18,7 +18,7 @@ npm test
 
 No dependencies and no Thunderbird. Logic that needs the DOM (`visibility.js`) takes a `{ rect, style, viewport, elementFromPoint }` adapter, so it is exercised against fakes.
 
-What they check: label count, uniqueness, **prefix-freedom**, length balance, that the shortest labels come first, and a custom alphabet; input matching (partial, exact, no match, deletion); ordering by screen position; the editable-context test; visibility (zero size, outside the viewport, `display:none`, XUL `hidden`/`collapsed`, occlusion, partial exposure); clipping a row that wraps a subtree down to its own strip; and label placement (centred on the element's height, separated when labels collide, kept inside the viewport).
+What they check: label count, uniqueness, **prefix-freedom**, length balance, that the shortest labels come first, and a custom alphabet; input matching (partial, exact, no match, deletion); ordering by screen position; the editable-context test; which keys leave a text field (`Ctrl+Esc` anywhere, a plain `Esc` only where Thunderbird has no use for it); visibility (zero size, outside the viewport, `display:none`, XUL `hidden`/`collapsed`, occlusion, partial exposure); clipping a row that wraps a subtree down to its own strip; and label placement (centred on the element's height, separated when labels collide, kept inside the viewport).
 
 ---
 
@@ -34,7 +34,7 @@ How it works: the runner creates a throwaway profile, launches Thunderbird headl
 
 Requirements: `python3`, plus `xvfb-run` when there is no display. An already-running Thunderbird is no obstacle — the test instance is isolated by its own profile and `-no-remote`.
 
-Fifteen scenarios currently cover most of the manual checklist below. On failure, the log path is printed in the first lines of the run.
+Seventeen scenarios currently cover most of the manual checklist below. On failure, the log path is printed in the first lines of the run.
 
 ---
 
@@ -61,13 +61,15 @@ Setup: load the extension with the temporary-install steps in [`README.md`](../R
 | 13 | Scrolling | Scroll while hints are shown | The hints disappear | ✓ |
 | 14 | Multi-character hints | Press `f` on a screen with more candidates than the alphabet has letters | Two-character labels appear and need both keystrokes | ✓ |
 | 15 | Shared prefix | For example `sa` and `sd` both exist | Typing `s` activates nothing and only narrows the candidates | ✓ |
+| 16 | Leaving a search bar | Type into the quick filter, press `Ctrl+Esc`, then `f` | The text stays, the cursor leaves the box, hints appear; a plain `Esc` in the box still clears it | ✓ |
+| 17 | Leaving a compose field | Type into the subject or the body, press `Esc`, then `f` | The cursor leaves the field and the compose window gets hints; with the find bar open, `Esc` closes it instead (**needs OS focus — check this by hand, also with the Korean IME on**) | Synthetic events only |
 
 ### What a human specifically has to look at
 
 - **Hint placement**: does the label sit over the top-left corner of its element? Are hints on elements at the screen edge cut off?
 - **Readability**: are the yellow labels legible in both the dark and the light theme?
 - **Perceived speed**: does `f` respond immediately in a folder with thousands of messages? (The thread list is virtualised, so only the rows on screen are candidates.)
-- **Scenarios 10 and 11**: a headless environment has no window manager, so OS focus cannot move to another window. The automated run dispatches synthetic key events, which exercises the code path but not OS-level key delivery — check these two in a real session.
+- **Scenarios 10, 11 and 17**: a headless environment has no window manager, so OS focus cannot move to another window. The automated run dispatches synthetic key events, which exercises the code path but not OS-level key delivery — check these in a real session.
 
 ### When something looks wrong
 

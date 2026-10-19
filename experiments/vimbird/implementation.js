@@ -36,6 +36,7 @@ var VimbirdConst = {
     "src/core/hint-matcher.js",
     "src/core/ranking.js",
     "src/core/editable.js",
+    "src/tb/escape.js",
   ],
   AGENT_SCRIPTS: [
     "src/core/placement.js",
@@ -110,6 +111,9 @@ var VimbirdWindow = class {
   /** @returns {boolean} whether Vimbird takes this key away from Thunderbird */
   decide(event) {
     if (!this.session) {
+      if (this.core.escape.leavesField(event, this.win) && this.core.editable.isEditableKeyEvent(event)) {
+        return this.leaveField(event);
+      }
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
         return false;
       }
@@ -147,6 +151,30 @@ var VimbirdWindow = class {
     // key is swallowed so a mistyped hint cannot trigger an unrelated command.
     this.endSession();
     return true;
+  }
+
+  /**
+   * Take focus out of the text field the key was typed into, so that the next
+   * f opens hints. Focus stays in the field's own document, which keeps that
+   * document's Escape handling within reach: in the 3-pane, a second Escape
+   * still clears the quick filter.
+   */
+  leaveField(event) {
+    try {
+      // Not ownerGlobal: it reads as undefined from this scope.
+      let win = (event.originalTarget || event.target).ownerDocument.defaultView;
+      // A document in design mode (the compose body) is the field itself, so
+      // focus has to move up to the window that embeds it. Being a content
+      // frame, it has no frameElement; embedderElement still leads there.
+      if (win.document.designMode === "on") {
+        win = win.browsingContext?.embedderElement?.ownerDocument.defaultView ?? win;
+      }
+      Services.focus.clearFocus(win);
+      return true;
+    } catch (error) {
+      console.warn("Vimbird: could not leave the text field", error);
+      return false;
+    }
   }
 
   // --- session ------------------------------------------------------------

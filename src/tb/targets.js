@@ -8,7 +8,8 @@
 var Vimbird = typeof Vimbird === "object" && Vimbird ? Vimbird : {};
 
 /**
- * The only place that carries Thunderbird-specific UI knowledge. Everything is
+ * Where Thunderbird-specific UI knowledge lives, along with escape.js for the
+ * keys that leave a text field. Everything is
  * expressed as tag names, ARIA roles and `is=` custom element attributes, never
  * as individual element ids, so the engine keeps working when Thunderbird
  * renames or rearranges its widgets.

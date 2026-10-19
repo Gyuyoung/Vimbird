@@ -625,6 +625,120 @@ def scenario_search_bars_keep_keystrokes(mn):
     return f"f typed into the {' and the '.join(typed)}"
 
 
+def scenario_ctrl_escape_leaves_search_bar(mn):
+    """16: Escape in a search bar is still Thunderbird's (it clears the text),
+    while Ctrl+Escape keeps the text, leaves the field, and lets f open hints."""
+    mn.script(PRELUDE + 'vb.folderRow("VimbirdA").click(); return true;')
+    time.sleep(2)
+    locate = 'vb.tabmail().currentAbout3Pane.document.getElementById("qfb-qs-textbox")'
+    focus = PRELUDE + f"""
+        const host = {locate};
+        const input = host.shadowRoot.querySelector("input");
+        host.reset();
+        vb.win().focus();
+        input.focus();
+        return Services.focus.focusedElement === input;
+        """
+    state = PRELUDE + f"""
+        const input = {locate}.shadowRoot.querySelector("input");
+        return {{ value: input.value, focused: Services.focus.focusedElement === input, hints: vb.count() }};
+        """
+    try:
+        mn.script(PRELUDE + "vb.tabmail().currentAbout3Pane.quickFilterBar._showFilterBar(true); return true;")
+        time.sleep(0.5)
+        activate_main_window(mn)
+
+        check(mn.script(focus), "could not focus the quick filter")
+        mn.press("abc")
+        time.sleep(0.8)
+        mn.press(mn.ESCAPE)
+        time.sleep(0.8)
+        cleared = mn.script(state)
+        check(cleared["value"] == "", f"Escape no longer clears the quick filter: {cleared}")
+
+        check(mn.script(focus), "could not focus the quick filter again")
+        mn.press("abc")
+        time.sleep(0.8)
+        mn.chord(mn.CONTROL, mn.ESCAPE)
+        time.sleep(0.8)
+        left = mn.script(state)
+        check(left["value"] == "abc", f"Ctrl+Escape changed the typed text: {left}")
+        check(not left["focused"], "Ctrl+Escape left focus in the quick filter")
+
+        mn.press("f")
+        time.sleep(1.2)
+        hinted = mn.script(state)
+        mn.press(mn.ESCAPE)
+        check(hinted["hints"] > 0, f"f after Ctrl+Escape did not open hints: {hinted}")
+        check(hinted["value"] == "abc", f"f after Ctrl+Escape reached the quick filter: {hinted}")
+    finally:
+        mn.script(PRELUDE + f"{locate}.reset(); vb.tabmail().currentAbout3Pane.quickFilterBar._showFilterBar(false); return true;")
+        time.sleep(0.5)
+    return f"Escape cleared the quick filter; Ctrl+Escape kept 'abc' and f opened {hinted['hints']} hints"
+
+
+def scenario_escape_leaves_compose_fields(mn):
+    """17: in the compose window a plain Escape leaves the subject and the body,
+    and the next f opens hints. With the find bar open, Escape stays with the body.
+
+    Synthetic keys, like the other compose scenarios (verification.md §8.1).
+    """
+    mn.script(PRELUDE + "return vb.closeCompose();")
+    mn.script(PRELUDE + 'vb.tabmail().currentAbout3Pane.document.getElementById("folderPaneWriteMessage").click(); return true;')
+    time.sleep(4)
+    result = mn.script(
+        PRELUDE
+        + """
+        const w = vb.compose();
+        if (!w) return { error: "no compose window" };
+        const subject = w.document.getElementById("msgSubject");
+        const editor = w.document.getElementById("messageEditor");
+        const body = editor.contentDocument.body;
+        const out = {};
+
+        function leave(name, focus, target) {
+          focus();
+          const escape = vb.synthKey(target.ownerDocument.defaultView, "Escape", target);
+          const active = w.document.activeElement;
+          const left = active !== subject && active !== editor;
+          const f = vb.synthKey(w, "f");
+          out[name] = { escape: escape.defaultPrevented, left, f: f.defaultPrevented, hints: vb.hintsIn(w).length };
+          vb.synthKey(w, "Escape");
+        }
+
+        subject.value = "Hello";
+        leave("subject", () => subject.focus(), subject);
+        out.subject.value = subject.value;
+        leave("body", () => editor.focus(), body);
+
+        const findBar = w.document.getElementById("FindToolbar");
+        findBar.open();
+        editor.focus();
+        const kept = vb.synthKey(editor.contentWindow, "Escape", body);
+        out.findBar = { open: !findBar.hidden, escape: kept.defaultPrevented,
+                        stayed: w.document.activeElement === editor };
+        findBar.close();
+        return out;
+        """
+    )
+    mn.script(PRELUDE + "return vb.closeCompose();")
+    time.sleep(1)
+    check("error" not in result, str(result))
+    for name in ("subject", "body"):
+        field = result[name]
+        check(field["escape"], f"Escape in the {name} was not taken: {field}")
+        check(field["left"], f"focus is still in the {name}: {field}")
+        check(field["f"] and field["hints"] > 0, f"f after leaving the {name} opened no hints: {field}")
+    check(result["subject"]["value"] == "Hello", f"leaving the subject changed it: {result['subject']}")
+    check(result["findBar"]["open"], f"the find bar did not open: {result['findBar']}")
+    check(not result["findBar"]["escape"], "Escape was taken while the find bar was open")
+    check(result["findBar"]["stayed"], "focus left the body while the find bar was open")
+    return (
+        f"subject and body left on Escape ({result['subject']['hints']} and {result['body']['hints']} hints after f); "
+        "Escape kept for the open find bar"
+    )
+
+
 def scenario_compose_window_hints(mn):
     """10: the compose window gets hints of its own."""
     mn.script(PRELUDE + "return vb.closeCompose();")
@@ -745,6 +859,8 @@ SCENARIOS = [
     ("thread row hint selects a message", scenario_thread_row_activation),
     ("text input keeps its keystrokes", scenario_text_input_is_left_alone),
     ("search bars keep their keystrokes", scenario_search_bars_keep_keystrokes),
+    ("Ctrl+Escape leaves a search bar for hints", scenario_ctrl_escape_leaves_search_bar),
+    ("Escape leaves the compose fields for hints", scenario_escape_leaves_compose_fields),
     ("compose window is hinted", scenario_compose_window_hints),
     ("scroll dismisses hints", scenario_scroll_dismisses),
     ("resize dismisses hints", scenario_resize_dismisses),

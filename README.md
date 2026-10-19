@@ -28,14 +28,20 @@ To work on the code instead: **Tools → Developer Tools → Debug Add-ons → L
 | `asdfghjkl` `qwertyuiop` | Type a hint label; the element is clicked as soon as the label is complete |
 | `Backspace` | Undo the last character |
 | `Esc`, or any other key | Cancel hint mode |
+| `Ctrl+Esc` in a text field | Leave the field, so that the next `f` shows hints |
+| `Esc` in a compose window field | The same, when Thunderbird has nothing for `Esc` to close |
 
 - Labels are unique across the whole window and never longer than two keystrokes, with the shortest ones nearest the top.
 - Only what you can actually see gets a label; hints disappear on scroll, resize or a click.
-- With the cursor in a text field, `f` types an `f` and nothing is hinted.
+- With the cursor in a text field, `f` types an `f` and nothing is hinted. To get hints from there, leave the field first; what you typed stays:
+  - `Ctrl+Esc` leaves any field.
+  - A plain `Esc` leaves the compose window's subject, recipient and body fields, unless something is open for it to close first: the address suggestions, the find bar or a notification.
+  - Everywhere else `Esc` keeps its Thunderbird meaning, such as clearing a search box. In the main window, `Esc` after `Ctrl+Esc` still clears the quick filter.
+  - Windows takes `Ctrl+Esc` for the Start menu, and KDE Plasma for System Activity, so on those desktops it never reaches Thunderbird.
 
 ## Status
 
-MVP. Hint mode works, and is covered by 59 unit tests plus 15 end-to-end scenarios against a real Thunderbird 155. Not implemented yet: hints for links inside message bodies, the rest of the Vim key set (`j/k`, `gg/G`, `o`, `r`, `a`, `x`, `d`, `/`), a preferences UI, and hints inside native menu popups.
+MVP. Hint mode works, and is covered by 66 unit tests plus 17 end-to-end scenarios against a real Thunderbird 157. Not implemented yet: hints for links inside message bodies, the rest of the Vim key set (`j/k`, `gg/G`, `o`, `r`, `a`, `x`, `d`, `/`), a preferences UI, and hints inside native menu popups.
 
 Vimbird is not on [addons.thunderbird.net](https://addons.thunderbird.net): Thunderbird has paused reviews of new add-ons that use Experiment APIs until at least the 2027 ESR, so releases here are the way to get it.
 

@@ -80,9 +80,21 @@ class Marionette:
         self.send("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
         self.send("WebDriver:ReleaseActions", {})
 
+    def chord(self, modifier, key):
+        """Press one key while holding a modifier, e.g. chord(CONTROL, ESCAPE)."""
+        actions = [
+            {"type": "keyDown", "value": modifier},
+            {"type": "keyDown", "value": key},
+            {"type": "keyUp", "value": key},
+            {"type": "keyUp", "value": modifier},
+        ]
+        self.send("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
+        self.send("WebDriver:ReleaseActions", {})
+
     # WebDriver key codes (U+E000 block)
     ESCAPE = "\ue00c"
     BACKSPACE = "\ue003"
+    CONTROL = "\ue009"
 
     def install_addon(self, path, addon_id=None):
         if addon_id:
