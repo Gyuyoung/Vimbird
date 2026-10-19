@@ -1,6 +1,6 @@
 {
   "name": "vimbird",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "description": "Vimium-style keyboard hints for the Thunderbird UI",
   "license": "MPL-2.0",
