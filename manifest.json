@@ -12,7 +12,7 @@
     "gecko": {
       "id": "vimbird@gyuyoung",
       "strict_min_version": "128.0",
-      "strict_max_version": "158.*"
+      "strict_max_version": "163.*"
     }
   },
   "background": {

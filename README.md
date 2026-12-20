@@ -16,7 +16,7 @@ Press `f`, and every clickable thing on screen gets a short letter label. Type t
 
 Thunderbird does not require add-ons to be signed, so that one prompt is all there is. It warns about "full access to Thunderbird and your computer" because Vimbird needs an [Experiment API](#why-an-experiment-api); it makes no network requests of its own.
 
-Needs Thunderbird 128 to 158 (verified on 155 and 157). Experiment add-ons have to name the newest Thunderbird they support, so a newer Thunderbird disables Vimbird until a release raises that limit. There are no automatic updates — install a newer XPI the same way.
+Needs Thunderbird 128 to 163 (verified on 155, 157 and 162). Experiment add-ons have to name the newest Thunderbird they support, so a newer Thunderbird disables Vimbird until a release raises that limit. There are no automatic updates — install a newer XPI the same way.
 
 To work on the code instead: **Tools → Developer Tools → Debug Add-ons → Load Temporary Add-on**, and pick `manifest.json`. `npm run build` packs an XPI, `npm test` and `npm run test:e2e` run the tests.
 
@@ -41,7 +41,7 @@ To work on the code instead: **Tools → Developer Tools → Debug Add-ons → L
 
 ## Status
 
-MVP. Hint mode works, and is covered by 66 unit tests plus 17 end-to-end scenarios against a real Thunderbird 157. Not implemented yet: hints for links inside message bodies, the rest of the Vim key set (`j/k`, `gg/G`, `o`, `r`, `a`, `x`, `d`, `/`), a preferences UI, and hints inside native menu popups.
+MVP. Hint mode works, and is covered by 66 unit tests plus 17 end-to-end scenarios against a real Thunderbird 162. Not implemented yet: hints for links inside message bodies, the rest of the Vim key set (`j/k`, `gg/G`, `o`, `r`, `a`, `x`, `d`, `/`), a preferences UI, and hints inside native menu popups.
 
 Vimbird is not on [addons.thunderbird.net](https://addons.thunderbird.net): Thunderbird has paused reviews of new add-ons that use Experiment APIs until at least the 2027 ESR, so releases here are the way to get it.
 

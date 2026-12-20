@@ -260,3 +260,24 @@ PASS  Escape leaves the compose fields for hints — subject and body left on Es
 ```
 
 Not covered: real OS key delivery into the compose window (§8.1), and `Esc` with the Korean IME on. On this machine ibus-hangul is set to switch to Latin input on `Esc` (`org.freedesktop.ibus.engine.hangul off-keys 'Escape'`), so `Esc` in the compose window should both leave the field and make the next `f` an `f`. That needs a manual check (testing.md, item 17).
+
+---
+
+## 11. Raising the version cap (Thunderbird 162.0)
+
+Build under test: **Thunderbird 162.0** (snap `latest/stable` rev 1359, BuildID `20261208143108`). A user on 161.0 could not install 0.1.7: *"Vimbird could not be installed because it is not compatible with Thunderbird 161.0"*, because the manifest capped support at `158.*` (design §9).
+
+**The harness first.** 162 no longer knows `-remote-allow-system-access` (the log says `unrecognized command line flag`), and `Marionette:SetContext` to `chrome` is refused with *"System access is required. Start Thunderbird with the MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 environment variable set"*. `run_e2e.py` now sets the variable and keeps the flag for older builds. Before the fix the runner still printed `17/17 scenarios passed` after that error: the count was taken from the scenario list, not from the scenarios that ran.
+
+**A permanent install is what failed, and the E2E run installs temporarily**, so the check went through `AddonManager.getInstallForFile` on a separate throwaway profile, the same object "Install Add-on From File" builds. The UI refuses an install whose `addon.appDisabled` is true.
+
+| XPI | `strict_max_version` | `isCompatible` | `appDisabled` | `install.error` |
+|---|---|---|---|---|
+| `vimbird-0.1.6.xpi` | `158.*` | `false` | `true` | `-11` (`ERROR_INCOMPATIBLE`) |
+| rebuilt with the new cap | `163.*` | `true` | `false` | `0` |
+
+- For the incompatible XPI, `getInstallForFile` first looks for a compatibility update online and did not return within 60 s here. Pointing `extensions.update.url` at a closed local port made it fail fast and report the values above.
+- Installing the new XPI permanently: `isActive: true, appDisabled: false, temporarilyInstalled: false, blocklistState: 0`, and a real `f` then shows 17 hints across `messenger.xhtml` and `about:3pane`.
+- `extensions.experiments.suppressed` is still `false` on 162 (`enabled: true`; the allow-list is unchanged from research §4.2), so the Experiment is not blocked.
+
+E2E with the packaged XPI (`--xpi`): 17/17 on Thunderbird 162.0. 161.0 itself was not available here; it lies between the 157 and 162 builds that pass.
