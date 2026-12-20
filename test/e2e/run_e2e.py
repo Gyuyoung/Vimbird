@@ -889,11 +889,14 @@ def prepare_profile(path, reuse):
 
 
 def launch(binary, profile, log):
+    # Chrome-context Marionette needs system access: older builds take the
+    # -remote-allow-system-access flag, 162 ignores it and reads the variable.
     command = [binary, "-profile", str(profile), "-no-remote", "-marionette", "-remote-allow-system-access"]
     if not os.environ.get("DISPLAY"):
         command = ["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24"] + command
+    env = dict(os.environ, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS="1")
     handle = log.open("w")
-    return subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True)
+    return subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT, start_new_session=True, env=env)
 
 
 def wait_for_port(timeout=90):
@@ -940,6 +943,7 @@ def main():
         return 2
 
     failures = 0
+    ran = 0
     mn = None
     try:
         mn = Marionette(PORT)
@@ -951,6 +955,7 @@ def main():
         print("window:", json.dumps(status), "\n")
 
         for name, scenario in SCENARIOS:
+            ran += 1
             mn.press(mn.ESCAPE)
             time.sleep(0.4)
             try:
@@ -960,7 +965,7 @@ def main():
                 failures += 1
                 print(f"  FAIL  {name} — {error}")
     finally:
-        print(f"\n{len(SCENARIOS) - failures}/{len(SCENARIOS)} scenarios passed")
+        print(f"\n{ran - failures}/{len(SCENARIOS)} scenarios passed")
         if mn and not args.keep:
             mn.quit()
         elif args.keep:

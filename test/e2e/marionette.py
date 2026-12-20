@@ -5,9 +5,11 @@
 """Minimal Marionette client.
 
 Thunderbird ships Marionette (chrome://remote/content/marionette). Started with
-`-marionette -remote-allow-system-access`, it listens on 127.0.0.1:2828 and lets
-us run JavaScript inside the chrome process — which is how these tests inspect
-the real Thunderbird UI instead of a mock.
+`-marionette` and system access allowed (the `-remote-allow-system-access` flag
+on 155 and 157; 162 ignores the flag and reads MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1),
+it listens on 127.0.0.1:2828 and lets us run JavaScript inside the chrome
+process — which is how these tests inspect the real Thunderbird UI instead of
+a mock.
 """
 
 import json
